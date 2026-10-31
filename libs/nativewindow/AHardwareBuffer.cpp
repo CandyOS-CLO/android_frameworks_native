@@ -36,6 +36,7 @@
 #include <aidl/android/hardware/graphics/common/PixelFormat.h>
 
 static constexpr int kFdBufferSize = 128 * sizeof(int);  // 128 ints
+static constexpr int kP010Venus = 0x7FA30C0A; // HAL_PIXEL_FORMAT_YCbCr_420_P010_VENUS
 
 using namespace android;
 
@@ -339,7 +340,7 @@ int AHardwareBuffer_lockPlanes(AHardwareBuffer* buffer, uint64_t usage,
         outPlanes->planes[0].data = yuvData.y;
         // P010 & P210 are word-aligned 10-bit semiplaner, and YCbCr_422_I is a single interleaved
         // plane
-        if (format == AHARDWAREBUFFER_FORMAT_YCbCr_P010 ||
+        if (format == AHARDWAREBUFFER_FORMAT_YCbCr_P010 || format == kP010Venus ||
             format == AHARDWAREBUFFER_FORMAT_YCbCr_P210 ||
             format == AHARDWAREBUFFER_FORMAT_YCbCr_422_I) {
             outPlanes->planes[0].pixelStride = 2;
@@ -764,6 +765,7 @@ bool AHardwareBuffer_formatIsYuv(uint32_t format) {
         case AHARDWAREBUFFER_FORMAT_YCbCr_422_I:
         case AHARDWAREBUFFER_FORMAT_YCbCr_P010:
         case AHARDWAREBUFFER_FORMAT_YCbCr_P210:
+        case kP010Venus:
             return true;
         default:
             return false;
