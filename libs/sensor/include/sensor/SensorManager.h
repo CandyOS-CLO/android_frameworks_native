@@ -33,6 +33,7 @@
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 // ----------------------------------------------------------------------------
 // Concrete types for the NDK
@@ -80,7 +81,7 @@ public:
 
 private:
     // DeathRecipient interface
-    void sensorManagerDied();
+    void sensorManagerDied(const IBinder::DeathRecipient* observer);
     static status_t waitForSensorService(sp<ISensorServer> *server);
 
     explicit SensorManager(const String16& opPackageName, int deviceId);
@@ -94,6 +95,8 @@ private:
     sp<ISensorServer> mSensorServer;
     Sensor const** mSensorList;
     Vector<Sensor> mSensors;
+    std::vector<Vector<Sensor>> mRetiredSensors;
+    std::vector<Sensor const**> mRetiredSensorLists;
     Sensor const** mDynamicSensorList = nullptr;
     Vector<Sensor> mDynamicSensors;
     sp<IBinder::DeathRecipient> mDeathObserver;

@@ -168,6 +168,9 @@ SensorManager::SensorManager(const String16& opPackageName, int deviceId)
 
 SensorManager::~SensorManager() {
     free(mSensorList);
+    for (Sensor const** list : mRetiredSensorLists) {
+        free(list);
+    }
     free(mDynamicSensorList);
 }
 
@@ -193,15 +196,13 @@ status_t SensorManager::waitForSensorService(sp<ISensorServer> *server) {
     return TIMED_OUT;
 }
 
-void SensorManager::sensorManagerDied() {
+void SensorManager::sensorManagerDied(const IBinder::DeathRecipient* observer) {
     Mutex::Autolock _l(mLock);
+    if (mDeathObserver.get() != observer) {
+        return;
+    }
     mSensorServer.clear();
-    free(mSensorList);
-    mSensorList = nullptr;
-    mSensors.clear();
-    free(mDynamicSensorList);
-    mDynamicSensorList = nullptr;
-    mDynamicSensors.clear();
+    mDeathObserver.clear();
 }
 
 status_t SensorManager::assertStateLocked() {
@@ -213,7 +214,7 @@ status_t SensorManager::assertStateLocked() {
             SensorManager& mSensorManager;
             virtual void binderDied(const wp<IBinder>& who) {
                 ALOGW("sensorservice died [%p]", static_cast<void*>(who.unsafe_get()));
-                mSensorManager.sensorManagerDied();
+                mSensorManager.sensorManagerDied(this);
             }
         public:
             explicit DeathObserver(SensorManager& mgr) : mSensorManager(mgr) { }
@@ -221,6 +222,12 @@ status_t SensorManager::assertStateLocked() {
 
         mDeathObserver = new DeathObserver(*const_cast<SensorManager *>(this));
         IInterface::asBinder(mSensorServer)->linkToDeath(mDeathObserver);
+
+        if (mSensorList != nullptr) {
+            mRetiredSensors.push_back(mSensors);
+            mRetiredSensorLists.push_back(mSensorList);
+            mSensorList = nullptr;
+        }
 
         if (mDeviceId == DEVICE_ID_DEFAULT) {
             mSensors = mSensorServer->getSensorList(mOpPackageName);
