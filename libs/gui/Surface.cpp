@@ -250,6 +250,14 @@ Surface::Surface(const sp<IGraphicBufferProducer>& bufferProducer, bool controll
 
 }
 
+// Prebuilt libraries built against android-17.0.0_r1 import the constructor without the
+// SurfaceConfig parameter.
+extern "C" void _ZN7android7SurfaceC1ERKNS_2spINS_22IGraphicBufferProducerEEEbRKNS1_INS_7IBinderEEE(
+        Surface* surface, const sp<IGraphicBufferProducer>& bufferProducer, bool controlledByApp,
+        const sp<IBinder>& surfaceControlHandle) {
+    new (surface) Surface(bufferProducer, controlledByApp, surfaceControlHandle);
+}
+
 bool Surface::sForceRemoteBBQForTest = false;
 
 void Surface::setForceRemoteBBQForTest(bool force) {
