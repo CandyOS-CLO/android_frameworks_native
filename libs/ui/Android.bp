@@ -159,6 +159,7 @@ cc_library_shared {
         "PictureProfileHandle.cpp",
         "PixelFormat.cpp",
         "PublicFormat.cpp",
+        "RectCompat.cpp",
         "StaticAsserts.cpp",
     ],
 
