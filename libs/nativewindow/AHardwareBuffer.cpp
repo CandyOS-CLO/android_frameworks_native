@@ -336,6 +336,14 @@ int AHardwareBuffer_lockPlanes(AHardwareBuffer* buffer, uint64_t usage,
       android_ycbcr yuvData;
       int result = gBuffer->lockAsyncYCbCr(usage, bounds, &yuvData, fence);
       if (result == 0) {
+        // Only the mapper knows the chroma offset when the allocation has padded rows.
+        if ((format == AHARDWAREBUFFER_FORMAT_YCbCr_P010 || format == kP010Venus) &&
+            (!yuvData.y || !yuvData.cb || !yuvData.cr || !yuvData.ystride ||
+             !yuvData.cstride || yuvData.chroma_step != 4)) {
+            outPlanes->planeCount = 0;
+            gBuffer->unlock();
+            return BAD_VALUE;
+        }
         outPlanes->planeCount = 3;
         outPlanes->planes[0].data = yuvData.y;
         // P010 & P210 are word-aligned 10-bit semiplaner, and YCbCr_422_I is a single interleaved
