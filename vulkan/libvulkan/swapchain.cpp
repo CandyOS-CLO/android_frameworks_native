@@ -740,6 +740,16 @@ DataSpace GetNativeDataspace(VkColorSpaceKHR colorspace, VkFormat format) {
 bool SupportsSurfaceFormat(const InstanceDriverTable& driver,
                            VkPhysicalDevice pdev,
                            VkFormat format) {
+    // An instance created for Vulkan 1.0 without
+    // VK_KHR_get_physical_device_properties2 has neither entry point (Mesa
+    // gives a 1.0 instance no 1.1 functions), and calling the null core one
+    // crashed every such app on its first vkGetPhysicalDeviceSurfaceFormatsKHR.
+    // The format is then left out, as on a driver that cannot render to it.
+    if (!driver.GetPhysicalDeviceImageFormatProperties2 &&
+        !driver.GetPhysicalDeviceImageFormatProperties2KHR) {
+        return false;
+    }
+
     // These are all the flags that ANGLE would use for a framebuffer
     // (see WindowSurfaceVk::createSwapChain)
     VkPhysicalDeviceImageFormatInfo2 formatInfo = {};
@@ -758,8 +768,9 @@ bool SupportsSurfaceFormat(const InstanceDriverTable& driver,
     properties.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2;
     properties.pNext = nullptr;
 
-    VkResult result = driver.GetPhysicalDeviceImageFormatProperties2(
-        pdev, &formatInfo, &properties);
+    // Takes the core entry point, else the KHR one.
+    VkResult result =
+        GetPhysicalDeviceImageFormatProperties2(pdev, &formatInfo, &properties);
 
     return result == VK_SUCCESS;
 }
@@ -2343,8 +2354,12 @@ VkResult CreateSwapchainKHR(VkDevice device,
 
     // Note: don't do deferred allocation for shared present modes. There's only one buffer
     // involved so very little benefit.
+    // AcquireNextImageKHR binds a deferred image with vkBindImageMemory2, which a
+    // device created for Vulkan 1.0 without VK_KHR_bind_memory2 does not have:
+    // such a swapchain allocates up front, which the flag allows.
     if ((create_info->flags & VK_SWAPCHAIN_CREATE_DEFERRED_MEMORY_ALLOCATION_BIT_EXT) &&
-            !IsSharedPresentMode(create_info->presentMode)) {
+            !IsSharedPresentMode(create_info->presentMode) &&
+            (dispatch.BindImageMemory2 || dispatch.BindImageMemory2KHR)) {
         // Don't want to touch the underlying gralloc buffers yet;
         // instead just create unbound VkImages which will later be bound to memory inside
         // AcquireNextImage.
@@ -2594,7 +2609,12 @@ VkResult AcquireNextImageKHR(VkDevice device,
                     .memory = VK_NULL_HANDLE,
                     .memoryOffset = 0,
                 };
-                result = GetData(device).driver.BindImageMemory2(device, 1, &bimi);
+                // The core entry point, else the KHR one: CreateSwapchainKHR
+                // defers only with one of them.
+                const auto& driver = GetData(device).driver;
+                result = driver.BindImageMemory2
+                             ? driver.BindImageMemory2(device, 1, &bimi)
+                             : driver.BindImageMemory2KHR(device, 1, &bimi);
                 if (result != VK_SUCCESS) {
                     // This shouldn't really happen. If it does, something is probably
                     // unrecoverably wrong with the swapchain and its images. Cancel
