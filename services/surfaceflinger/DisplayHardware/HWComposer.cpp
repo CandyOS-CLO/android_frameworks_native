@@ -32,11 +32,11 @@
 #include <compositionengine/OutputLayer.h>
 #include <compositionengine/impl/OutputLayerCompositionState.h>
 #include <ftl/concat.h>
+#include <ftl/optional.h>
 #include <log/log.h>
 #include <ui/DebugUtils.h>
 #include <ui/GraphicBuffer.h>
 #include <utils/Errors.h>
-
 #include "../Layer.h" // needed only for debugging
 #include "../SurfaceFlingerProperties.h"
 #include "ComposerHal.h"
@@ -229,16 +229,14 @@ bool HWComposer::allocateVirtualDisplay(HalVirtualDisplayId displayId, ui::Size 
 void HWComposer::allocatePhysicalDisplay(hal::HWDisplayId hwcDisplayId, PhysicalDisplayId displayId,
                                          uint8_t port, std::optional<ui::Size> physicalSize) {
     // TODO: b/413414541 - turn this back to LOG_ALWAYS_FATAL_IF once the issue is resolved.
-    ALOGE_IF(!mActivePorts.try_emplace(port).second,
+    ALOGE_IF(!mActivePorts.insert(port).second,
              "Attaching display %" PRIu64 " to an already active port %" PRIu8 ".", hwcDisplayId,
              port);
 
-    if (FlagManager::getInstance().stable_edid_ids()) {
-        ALOGE_IF(hasDisplayWithId(displayId),
-                 "Should not attach display to HAL display %" PRIu64
-                 " with a duplicate display ID %" PRIu64 ".",
-                 hwcDisplayId, displayId.value);
-    }
+    ALOGE_IF(hasDisplayWithId(displayId),
+             "Should not attach display to HAL display %" PRIu64
+             " with a duplicate display ID %" PRIu64 ".",
+             hwcDisplayId, displayId.value);
 
     mPhysicalDisplayIdMap[hwcDisplayId] = displayId;
 
@@ -544,7 +542,7 @@ status_t HWComposer::setClientTarget(HalDisplayId displayId, uint32_t slot,
 status_t HWComposer::getDeviceCompositionChanges(
         HalDisplayId displayId, bool frameUsesClientComposition,
         std::optional<std::chrono::steady_clock::time_point> earliestPresentTime,
-        nsecs_t expectedPresentTime, Fps frameInterval,
+        nsecs_t expectedPresentTime, Fps frameInterval, int64_t vsyncId,
         std::optional<android::HWComposer::DeviceRequestedChanges>* outChanges) {
     SFTRACE_CALL();
 
@@ -600,7 +598,8 @@ status_t HWComposer::getDeviceCompositionChanges(
         sp<Fence> outPresentFence = Fence::NO_FENCE;
         uint32_t state = UINT32_MAX;
         error = hwcDisplay->presentOrValidate(expectedPresentTime, frameInterval.getPeriodNsecs(),
-                                              &numTypes, &numRequests, &outPresentFence, &state);
+                                              vsyncId, &numTypes, &numRequests, &outPresentFence,
+                                              &state);
         if (!hasChangesError(error)) {
             RETURN_IF_HWC_ERROR_FOR("presentOrValidate", error, displayId, UNKNOWN_ERROR);
         }
@@ -632,8 +631,8 @@ status_t HWComposer::getDeviceCompositionChanges(
 // QTI_END: 2023-03-06: Display: SF: Squash commit of SF Extensions.
         // Present failed but Validate ran.
     } else {
-        error = hwcDisplay->validate(expectedPresentTime, frameInterval.getPeriodNsecs(), &numTypes,
-                                     &numRequests);
+        error = hwcDisplay->validate(expectedPresentTime, frameInterval.getPeriodNsecs(), vsyncId,
+                                     &numTypes, &numRequests);
     }
     ALOGV("SkipValidate failed, Falling back to SLOW validate/present");
     if (!hasChangesError(error)) {
@@ -681,6 +680,12 @@ sp<Fence> HWComposer::getPresentFence(HalDisplayId displayId) const {
 nsecs_t HWComposer::getPresentTimestamp(PhysicalDisplayId displayId) const {
     RETURN_IF_INVALID_DISPLAY(displayId, 0);
     return mDisplayData.at(displayId).lastPresentTimestamp;
+}
+
+uint32_t HWComposer::getPresentCount(PhysicalDisplayId displayId) const {
+    RETURN_IF_INVALID_DISPLAY(displayId, 0);
+    const auto& data = mDisplayData.at(displayId);
+    return data.hwcDisplay ? data.hwcDisplay->getPresentCount() : 0;
 }
 
 sp<Fence> HWComposer::getLayerReleaseFence(HalDisplayId displayId, HWC2::Layer* layer) const {
@@ -734,7 +739,6 @@ status_t HWComposer::presentAndGetReleaseFences(
 
 status_t HWComposer::executeCommands(HalDisplayId displayId) {
     RETURN_IF_INVALID_DISPLAY(displayId, BAD_INDEX);
-
     auto& hwcDisplay = mDisplayData[displayId].hwcDisplay;
     auto error = static_cast<hal::Error>(mComposer->executeCommands(hwcDisplay->getId()));
     RETURN_IF_HWC_ERROR_FOR("executeCommands", error, displayId, UNKNOWN_ERROR);
@@ -746,6 +750,9 @@ ftl::Future<status_t> HWComposer::setPowerMode(PhysicalDisplayId displayId, hal:
 
     if (mode == hal::PowerMode::OFF) {
         setVsyncEnabled(displayId, hal::Vsync::DISABLE);
+        if (FlagManager::getInstance().bugfix_clear_present_fence_when_display_off()) {
+            mDisplayData[displayId].lastPresentFence = Fence::NO_FENCE;
+        }
     }
 
     const auto& displayData = mDisplayData[displayId];
@@ -1117,7 +1124,8 @@ status_t HWComposer::getDisplayDecorationSupport(
     RETURN_IF_INVALID_DISPLAY(displayId, BAD_INDEX);
     const auto error = mDisplayData[displayId].hwcDisplay->getDisplayDecorationSupport(support);
     if (error == hal::Error::UNSUPPORTED) {
-        RETURN_IF_HWC_ERROR(error, displayId, INVALID_OPERATION);
+        ALOGW("%s is UNSUPPORTED for display %s", __func__, to_string(displayId).c_str());
+        return INVALID_OPERATION;
     }
     if (error == hal::Error::BAD_PARAMETER) {
         RETURN_IF_HWC_ERROR(error, displayId, BAD_VALUE);
@@ -1281,6 +1289,13 @@ void HWComposer::dumpOverlayProperties(std::string& result) const {
 
 void HWComposer::dump(std::string& result) const {
     result.append(mComposer->dumpDebugInfo());
+    for (const auto& [id, data] : mDisplayData) {
+        if (data.hwcDisplay) {
+            result.append(std::string("Display ") + std::to_string(id.value) +
+                          " HWC present count: " +
+                          std::to_string(data.hwcDisplay->getPresentCount()) + "\n");
+        }
+    }
     dumpOverlayProperties(result);
 }
 
@@ -1304,14 +1319,10 @@ std::optional<hal::HWDisplayId> HWComposer::fromPhysicalDisplayId(
 bool HWComposer::shouldUseStableEdidIdsForHwcDisplay(hal::HWDisplayId hwcDisplayId) const {
     const bool optInForExternalDisplays =
             FlagManager::getInstance().stable_edid_ids_for_external_displays_optin();
-    static const bool kVendorApiLevelSupportsStableEdidIds =
-            base::GetIntProperty("ro.vendor.api_level", -1) >= 202604;
     const bool isExternalDisplay =
             getHwcDisplayConnectionType(hwcDisplayId) == ui::DisplayConnectionType::External;
 
-    return isExternalDisplay &&
-            (optInForExternalDisplays || kVendorApiLevelSupportsStableEdidIds) &&
-            FlagManager::getInstance().stable_edid_ids();
+    return isExternalDisplay && (optInForExternalDisplays || display::supportsEdidIds());
 }
 
 bool HWComposer::shouldIgnoreHotplugConnect(hal::HWDisplayId hwcDisplayId, uint8_t port,
@@ -1358,6 +1369,16 @@ std::optional<display::DisplayIdentificationInfo> HWComposer::onHotplugConnect(
                 info->deviceProductInfo = std::move(newInfo->deviceProductInfo);
                 info->preferredDetailedTimingDescriptor =
                         std::move(newInfo->preferredDetailedTimingDescriptor);
+                // The physical size is normally cached on first connect. On reconnect, the EDID
+                // may have changed, invalidating the cached size which
+                // getEstimatedDotsPerInchFromSize depends on.
+                if (const auto it = mDisplayData.find(*displayId); it != mDisplayData.end()) {
+                    const std::optional<ui::Size> size =
+                            ftl::Optional(info->preferredDetailedTimingDescriptor)
+                                    .transform(
+                                            [](const auto& desc) { return desc.physicalSizeInMm; });
+                    it->second.hwcDisplay->setPhysicalSizeInMm(size);
+                }
             } else {
                 ALOGE("Failed to parse identification data for display %" PRIu64, hwcDisplayId);
             }
@@ -1385,8 +1406,7 @@ std::optional<display::DisplayIdentificationInfo> HWComposer::onHotplugConnect(
                 if (auto info =
                             display::parseDisplayIdentificationData(port, data, screenPartStatus,
                                                                     useStableEdidIds)) {
-                    if (FlagManager::getInstance().stable_edid_ids() &&
-                        hasDisplayWithId(info->id)) {
+                    if (hasDisplayWithId(info->id)) {
                         info->id = display::resolveDisplayIdCollision(info->id, info->port);
                     }
                     return *info;
@@ -1409,7 +1429,7 @@ std::optional<display::DisplayIdentificationInfo> HWComposer::onHotplugConnect(
 
         // Fail the hotplug if the display ID conflict could not be resolved to avoid display
         // mixups.
-        if (FlagManager::getInstance().stable_edid_ids() && hasDisplayWithId(info->id)) {
+        if (hasDisplayWithId(info->id)) {
             ALOGE("Ignoring connection of display %" PRIu64
                   ". Failed to resolve Display ID collision for duplicate display ID %" PRIu64 ".",
                   hwcDisplayId, info->id.value);
@@ -1420,10 +1440,9 @@ std::optional<display::DisplayIdentificationInfo> HWComposer::onHotplugConnect(
     }
 
     if (!isConnected(info->id)) {
-        std::optional<ui::Size> size = std::nullopt;
-        if (info->preferredDetailedTimingDescriptor) {
-            size = info->preferredDetailedTimingDescriptor->physicalSizeInMm;
-        }
+        const std::optional<ui::Size> size =
+                ftl::Optional(info->preferredDetailedTimingDescriptor)
+                        .transform([](const auto& desc) { return desc.physicalSizeInMm; });
         allocatePhysicalDisplay(hwcDisplayId, info->id, info->port, size);
     }
     return info;

@@ -1604,11 +1604,11 @@ void QtiSurfaceFlingerExtension::qtiSetDisplayAnimating() NO_THREAD_SAFETY_ANALY
                     [&](const frontend::LayerSnapshot& snapshot)
                             FTL_FAKE_GUARD(kMainThreadContext) {
                         if (snapshot.hasSomethingToDraw() &&
-                            dispRef.getLayerStack() == snapshot.outputFilter.layerStack) {
-                            auto seq = static_cast<const unsigned int>(snapshot.sequence);
+                            dispRef.getLayerStack() == snapshot.outputFilter.get().layerStack) {
+                            auto seq = static_cast<const unsigned int>(snapshot.sequence.get());
                             auto it = mQtiFlinger->mLegacyLayers.find(seq);
                             if (it != mQtiFlinger->mLegacyLayers.end() &&
-                                snapshot.outputFilter.layerStack == dispRef.getLayerStack()) {
+                                snapshot.outputFilter.get().layerStack == dispRef.getLayerStack()) {
                                 hasScreenshot |= qtiIsScreenshot(snapshot.debugName);
                             }
                         }
@@ -2023,7 +2023,7 @@ void QtiSurfaceFlingerExtension::qtiSetDesiredModeByThermalLevel(float newLevelF
                                                                           allowGroupSwitching};
 
         mQtiAllowThermalFpsChange = true;
-        ret = mQtiFlinger->setDesiredDisplayModeSpecsInternal(display, policy);
+        ret = mQtiFlinger->setDesiredDisplayModeSpecsInternal(display, policy).first;
         return ret;
     });
 }

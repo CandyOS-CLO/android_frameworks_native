@@ -104,6 +104,7 @@ cc_defaults {
         "android.hardware.power-ndk_static",
         "librenderengine_deps",
         "libsurfaceflinger_common_test_deps",
+        "libsurfaceflinger_proto_deps",
         "poweradvisor_deps",
     ],
     static_libs: [
@@ -116,9 +117,9 @@ cc_defaults {
         "libaidlcommonsupport",
         "libcompositionengine",
         "libcompositionengine_mocks",
+        "frameworks-native-tracing-lite-cc-protos",
         "libgmock",
         "libgui_mocks",
-        "liblayers_proto",
         "libperfetto_client_experimental",
         "librenderengine",
         "librenderengine_mocks",
@@ -162,15 +163,18 @@ cc_defaults {
         "libtracing_perfetto",
         "libui",
         "libutils",
+        "libz",
     ],
     header_libs: [
-        "android.hardware.graphics.composer3-command-buffer-V5",
+        "android.hardware.graphics.composer3-command-buffer-latest",
         "android.hardware.graphics.composer@2.1-command-buffer",
         "android.hardware.graphics.composer@2.2-command-buffer",
         "android.hardware.graphics.composer@2.3-command-buffer",
         "android.hardware.graphics.composer@2.4-command-buffer",
         "libscheduler_test_headers",
         "libsurfaceflinger_headers",
+        "frameworks-native-trace-packet-pbzero-cc-protos",
+        "frameworks-native-tracing-winscope-pbzero-cc-protos",
     ],
 }
 

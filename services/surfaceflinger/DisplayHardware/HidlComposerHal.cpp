@@ -768,8 +768,8 @@ Error HidlComposer::setClientTargetSlotCount(Display display) {
 }
 
 Error HidlComposer::validateDisplay(Display display, nsecs_t /*expectedPresentTime*/,
-                                    int32_t /*frameIntervalNs*/, uint32_t* outNumTypes,
-                                    uint32_t* outNumRequests) {
+                                    int32_t /*frameIntervalNs*/, int64_t /*vsyncId*/,
+                                    uint32_t* outNumTypes, uint32_t* outNumRequests) {
     SFTRACE_NAME("HwcValidateDisplay");
     mWriter.selectDisplay(display);
     mWriter.validateDisplay();
@@ -785,9 +785,9 @@ Error HidlComposer::validateDisplay(Display display, nsecs_t /*expectedPresentTi
 }
 
 Error HidlComposer::presentOrValidateDisplay(Display display, nsecs_t /*expectedPresentTime*/,
-                                             int32_t /*frameIntervalNs*/, uint32_t* outNumTypes,
-                                             uint32_t* outNumRequests, int* outPresentFence,
-                                             uint32_t* state) {
+                                             int32_t /*frameIntervalNs*/, int64_t /*vsyncId*/,
+                                             uint32_t* outNumTypes, uint32_t* outNumRequests,
+                                             int* outPresentFence, uint32_t* state) {
     SFTRACE_NAME("HwcPresentOrValidateDisplay");
     mWriter.selectDisplay(display);
     mWriter.presentOrvalidateDisplay();

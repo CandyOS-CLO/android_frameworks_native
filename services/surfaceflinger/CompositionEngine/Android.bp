@@ -16,6 +16,7 @@ cc_defaults {
         "librenderengine_deps",
         "libtimestats_deps",
         "surfaceflinger_defaults",
+        "libsurfaceflinger_proto_deps",
         "poweradvisor_deps",
     ],
     cflags: [
@@ -38,7 +39,6 @@ cc_defaults {
         "libutils",
     ],
     static_libs: [
-        "liblayers_proto",
         "libguiflags",
         "libmath",
         "librenderengine",
@@ -55,7 +55,8 @@ cc_defaults {
         "android.hardware.graphics.composer@2.2-command-buffer",
         "android.hardware.graphics.composer@2.3-command-buffer",
         "android.hardware.graphics.composer@2.4-command-buffer",
-        "android.hardware.graphics.composer3-command-buffer-V5",
+        "android.hardware.graphics.composer3-command-buffer-latest",
+        "frameworks-native-trace-packet-pbzero-cc-protos",
         "libsurfaceflinger_backend_headers",
     ],
 }
@@ -166,9 +167,11 @@ cc_test {
     srcs: [
         ":libsurfaceflinger_backend_mock_sources",
         ":libsurfaceflinger_backend_sources",
+        ":libsurfaceflinger_dirtyscope_sources",
         "tests/planner/CachedSetTest.cpp",
         "tests/planner/FlattenerTest.cpp",
         "tests/planner/LayerStateTest.cpp",
+        "tests/planner/PlannerTest.cpp",
         "tests/planner/PredictorTest.cpp",
         "tests/planner/TexturePoolTest.cpp",
         "tests/CompositionEngineTest.cpp",

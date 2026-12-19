@@ -33,7 +33,7 @@ bool QtiOutputExtension::qtiIsProtectedContent(const compositionengine::impl::Ou
         if (layer->getLayerFE().getCompositionState()->qtiIsSecureDisplay) {
             qtiHasSecureDisplay = true;
         }
-        if (layer->getLayerFE().getCompositionState()->hasProtectedContent) {
+        if (layer->getLayerFE().getCompositionState()->hasProtectedContent.get()) {
             qtiNeedsProtected = true;
         }
     }
@@ -78,7 +78,7 @@ bool QtiOutputExtension::qtiHasSecureOrProtectedContent(const compositionengine:
         if (layer->getLayerFE().getCompositionState()->qtiIsSecureDisplay) {
             qtiHasSecureDisplay = true;
         }
-        if (layer->getLayerFE().getCompositionState()->hasProtectedContent) {
+        if (layer->getLayerFE().getCompositionState()->hasProtectedContent.get()) {
             qtiNeedsProtected = true;
         }
     }

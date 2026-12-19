@@ -307,6 +307,7 @@ private:
     bool mMustRecompose = false;
 
     bool mForceHwcCopy;
+    sp<Fence> mGpuClientTargetAcquireFence = Fence::NO_FENCE;
 
 // QTI_BEGIN: 2023-03-06: Display: SF: Squash commit of SF Extensions.
     friend class android::surfaceflingerextension::QtiVirtualDisplaySurfaceExtension;

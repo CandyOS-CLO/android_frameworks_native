@@ -47,8 +47,9 @@ private:
     sk_sp<SkShader> generateLutShader(sk_sp<SkShader> input, const std::vector<float>& buffers,
                                       const int32_t offset, const int32_t length,
                                       const int32_t dimension, const int32_t size,
+                                      const int32_t samplingKey, ui::Dataspace srcDataspace,
+                                      float normalizeScalar
 // QTI_BEGIN: 2025-12-24: Display: [Lut] Bypass eotf when using hwc lut
-                                      const int32_t samplingKey, ui::Dataspace srcDataspace
                                       , bool lutSourceIsHwc
                                      );
 // QTI_END: 2025-12-24: Display: [Lut] Bypass eotf when using hwc lut

@@ -161,7 +161,7 @@ status_t EGLConsumer::releaseTexImage(SurfaceTexture& st) {
             }
         }
 
-        err = st.releaseBufferLocked(buf);
+        err = st.releaseBufferLocked(buf, st.mCurrentFence);
         if (err < NO_ERROR) {
             EGC_LOGE("releaseTexImage: failed to release buffer: %s (%d)", strerror(-err), err);
             return err;
@@ -241,14 +241,14 @@ status_t EGLConsumer::updateAndReleaseLocked(const BufferItem& item, PendingRele
     if (st.mOpMode != SurfaceTexture::OpMode::attachedToGL) {
         EGC_LOGE("updateAndRelease: EGLConsumer is not attached to an OpenGL "
                  "ES context");
-        st.releaseBufferLocked(buffer);
+        st.releaseBufferLocked(buffer, item.mFence);
         return INVALID_OPERATION;
     }
 
     // Confirm state.
     err = checkAndUpdateEglStateLocked(st);
     if (err != NO_ERROR) {
-        st.releaseBufferLocked(buffer);
+        st.releaseBufferLocked(buffer, item.mFence);
         return err;
     }
 
@@ -261,7 +261,7 @@ status_t EGLConsumer::updateAndReleaseLocked(const BufferItem& item, PendingRele
     if (err != NO_ERROR) {
         EGC_LOGW("updateAndRelease: unable to createImage on display=%p id=%" PRIu64, mEglDisplay,
                  buffer->getId());
-        st.releaseBufferLocked(buffer);
+        st.releaseBufferLocked(buffer, item.mFence);
         return UNKNOWN_ERROR;
     }
 
@@ -273,7 +273,7 @@ status_t EGLConsumer::updateAndReleaseLocked(const BufferItem& item, PendingRele
             // release the old buffer, so instead we just drop the new frame.
             // As we are still under lock since acquireBuffer, it is safe to
             // release by slot.
-            st.releaseBufferLocked(buffer);
+            st.releaseBufferLocked(buffer, item.mFence);
             return err;
         }
     }
@@ -290,7 +290,7 @@ status_t EGLConsumer::updateAndReleaseLocked(const BufferItem& item, PendingRele
     // release old buffer
     if (st.mCurrentTexture) {
         if (pendingRelease == nullptr) {
-            status_t status = st.releaseBufferLocked(st.mCurrentTexture);
+            status_t status = st.releaseBufferLocked(st.mCurrentTexture, st.mCurrentFence);
             if (status < NO_ERROR) {
                 EGC_LOGE("updateAndRelease: failed to release buffer: %s (%d)", strerror(-status),
                          status);
@@ -384,7 +384,8 @@ status_t EGLConsumer::checkAndUpdateEglStateLocked(SurfaceTexture& st, bool cont
     }
 
     if (mEglDisplay != dpy || dpy == EGL_NO_DISPLAY) {
-        EGC_LOGE("checkAndUpdateEglState: invalid current EGLDisplay");
+        EGC_LOGE("checkAndUpdateEglState: invalid current EGLDisplay: mEglDisplay=%p, dpy=%p",
+                 mEglDisplay, dpy);
         return INVALID_OPERATION;
     }
 
@@ -571,7 +572,7 @@ void EGLConsumer::onFreeBufferLocked(const SurfaceTexture& st, const sp<GraphicB
     EGC_LOGV("onFreeBufferLocked: buffer %" PRIu64, buffer->getId());
 
     if (!mEglData.contains(buffer)) {
-        EGC_LOGE("onFreeBufferLocked: buffer %" PRIu64 " not found in mEglData", buffer->getId());
+        EGC_LOGV("onFreeBufferLocked: buffer %" PRIu64 " not found in mEglData", buffer->getId());
         return;
     }
 

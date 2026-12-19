@@ -42,6 +42,7 @@
 #include "DisplayHardware/HWComposer.h"
 #include "LegacyVirtualDisplaySurface.h"
 #include "SurfaceFlinger.h"
+#include "common/FlagManager.h"
 
 // QTI_BEGIN: 2023-02-26: Display: AidlComposerHal: Add support for QtiComposer3Client
 #include "../QtiExtension/QtiSurfaceFlingerExtensionFactory.h"
@@ -290,6 +291,7 @@ status_t LegacyVirtualDisplaySurface::advanceFrame(float hdrSdrRatio) {
 void LegacyVirtualDisplaySurface::onFrameCommitted() {
     const auto halDisplayId = asHalDisplayId(mVirtualIdVariant);
     if (!halDisplayId.has_value()) {
+        resetPerFrameState();
         return;
     }
 
@@ -348,6 +350,9 @@ void LegacyVirtualDisplaySurface::resizeBuffers(const ui::Size& newSize) {
 }
 
 const sp<Fence>& LegacyVirtualDisplaySurface::getClientTargetAcquireFence() const {
+    if (FlagManager::getInstance().vd_aware_scheduler() && isBackedByGpu()) {
+        return mGpuClientTargetAcquireFence;
+    }
     return mFbFence;
 }
 
@@ -523,6 +528,9 @@ status_t LegacyVirtualDisplaySurface::attachBuffer(int*, const sp<GraphicBuffer>
 status_t LegacyVirtualDisplaySurface::queueBuffer(int pslot, const QueueBufferInput& input,
                                                   QueueBufferOutput* output) {
     if (isBackedByGpu()) {
+        if (FlagManager::getInstance().vd_aware_scheduler()) {
+            mGpuClientTargetAcquireFence = input.fence;
+        }
         return mSource[SOURCE_SINK]->queueBuffer(pslot, input, output);
     }
 
@@ -677,6 +685,7 @@ void LegacyVirtualDisplaySurface::updateQueueBufferOutput(QueueBufferOutput&& qb
 void LegacyVirtualDisplaySurface::resetPerFrameState() {
     mCompositionType = CompositionType::Unknown;
     mFbFence = Fence::NO_FENCE;
+    mGpuClientTargetAcquireFence = Fence::NO_FENCE;
     mOutputFence = Fence::NO_FENCE;
     mOutputProducerSlot = -1;
     mFbProducerSlot = -1;

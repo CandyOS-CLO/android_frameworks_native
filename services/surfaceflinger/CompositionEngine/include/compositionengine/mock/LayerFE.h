@@ -73,6 +73,7 @@ public:
                 (const HwcLayerDebugState&), (override));
     MOCK_METHOD(const HwcLayerDebugState&, getLastHwcState,
                 (), (const, override));
+    MOCK_CONST_METHOD0(hasPreviousBuffer, bool());
 // QTI_BEGIN: 2024-07-26: Display: sf: use layer id instead of unique sequence
 
     MOCK_CONST_METHOD0(getLayerId, int32_t());

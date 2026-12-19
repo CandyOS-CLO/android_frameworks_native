@@ -212,9 +212,9 @@ sk_sp<SkShader> LutShader::generateLutShader(sk_sp<SkShader> input,
                                              const std::vector<float>& buffers,
                                              const int32_t offset, const int32_t length,
                                              const int32_t dimension, const int32_t size,
-                                             const int32_t samplingKey,
+                                             const int32_t samplingKey, ui::Dataspace srcDataspace,
+                                             float normalizeScalar
 // QTI_BEGIN: 2025-12-24: Display: [Lut] Bypass eotf when using hwc lut
-                                             ui::Dataspace srcDataspace
                                              , bool lutSourceIsHwc
                                             ) {
 // QTI_END: 2025-12-24: Display: [Lut] Bypass eotf when using hwc lut
@@ -276,7 +276,6 @@ sk_sp<SkShader> LutShader::generateLutShader(sk_sp<SkShader> input,
                                             ? SkSamplingOptions(SkFilterMode::kLinear)
                                             : SkSamplingOptions());
 
-    float normalizeScalar = getSdrRelativeScaleFactor(srcDataspace);
     const int uSize = static_cast<int>(size); // the size per dimension
     const int uKey = static_cast<int>(samplingKey);
     const int uDimension = static_cast<int>(dimension);
@@ -358,16 +357,17 @@ sk_sp<SkShader> LutShader::lutShader(sk_sp<SkShader>& input,
             ALOGW("Invalid elementsNeededPerChannel at index %zu", i);
             return input;
         }
-
+        const float normalizeScalar = i == 0 ? getSdrRelativeScaleFactor(srcDataspace) : 1.0f;
         input = generateLutShader(input, buffers, offsets[i], elementsNeededPerChannel,
                                   lutProperties[i].dimension, lutProperties[i].size,
+                                  lutProperties[i].samplingKey, srcDataspace, normalizeScalar
 // QTI_BEGIN: 2025-12-24: Display: [Lut] Bypass eotf when using hwc lut
-                                  lutProperties[i].samplingKey, srcDataspace, lutSourceIsHwc);
+                                  , lutSourceIsHwc);
 // QTI_END: 2025-12-24: Display: [Lut] Bypass eotf when using hwc lut
     }
 // QTI_BEGIN: 2026-01-12: Display: renderengine: Avoid linear gamma for hwc lut
 
-    if (lutSourceIsHwc == 1) {
+    if (lutSourceIsHwc) {
         input = input->makeWithWorkingColorSpace(outColorSpace);
     }
 // QTI_END: 2026-01-12: Display: renderengine: Avoid linear gamma for hwc lut

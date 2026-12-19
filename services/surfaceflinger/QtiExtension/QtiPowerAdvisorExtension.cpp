@@ -4,6 +4,8 @@
 // #define LOG_NDEBUG 0
 #include "QtiPowerAdvisorExtension.h"
 
+#include <common/FlagManager.h>
+
 namespace android::surfaceflingerextension {
 
 QtiPowerAdvisorExtension::QtiPowerAdvisorExtension(adpf::impl::PowerAdvisor* powerAdvisor)
@@ -18,6 +20,13 @@ QtiPowerAdvisorExtension::QtiPowerAdvisorExtension(adpf::impl::PowerAdvisor* pow
 bool QtiPowerAdvisorExtension::qtiCanNotifyDisplayUpdateImminent() {
     if (!mQtiPowerAdvisor) {
         return false;
+    }
+
+    // There is no UpdateImminentTimer to rearm mSendUpdateImminent in this mode.
+    if (FlagManager::getInstance().main_thread_idle_timer()) {
+        const nsecs_t now = systemTime();
+        const nsecs_t lastUpdate = mQtiPowerAdvisor->mLastScreenUpdatedTime.exchange(now);
+        return std::chrono::nanoseconds(now - lastUpdate) >= mQtiPowerAdvisor->mPowerIdleTimeoutNs;
     }
 
     bool canNotify = mQtiPowerAdvisor->mSendUpdateImminent.load();

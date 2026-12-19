@@ -92,7 +92,7 @@ sp<GraphicBuffer> ImageConsumer::dequeueBuffer(int* outSlotid, android_dataspace
         // Wait on the producer fence for the buffer to be ready.
         err = fenceWait(item.mFence->get(), fencePassThroughHandle);
         if (err != OK) {
-            st.releaseBufferLocked(buffer);
+            st.releaseBufferLocked(buffer, item.mFence);
             return nullptr;
         }
     }
@@ -108,7 +108,7 @@ sp<GraphicBuffer> ImageConsumer::dequeueBuffer(int* outSlotid, android_dataspace
                           fencePassThroughHandle);
         if (OK != err) {
             IMG_LOGE("Error creating release fence: %s (%d)", strerror(-err), err);
-            st.releaseBufferLocked(buffer);
+            st.releaseBufferLocked(buffer, item.mFence);
             return nullptr;
         }
         mImageData.get(buffer)->get().eglFence() = eglFence;
@@ -139,7 +139,7 @@ sp<GraphicBuffer> ImageConsumer::dequeueBuffer(int* outSlotid, android_dataspace
             eglDestroySyncKHR(display, previousFence);
         }
 
-        status_t status = st.releaseBufferLocked(st.mCurrentTexture);
+        status_t status = st.releaseBufferLocked(st.mCurrentTexture, st.mCurrentFence);
         if (status < NO_ERROR) {
             IMG_LOGE("dequeueImage: failed to release buffer: %s (%d)", strerror(-status), status);
             err = status;
