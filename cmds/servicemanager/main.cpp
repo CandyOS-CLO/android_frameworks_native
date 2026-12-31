@@ -19,6 +19,7 @@
 #include <binder/IPCThreadState.h>
 #include <binder/ProcessState.h>
 #include <binder/Status.h>
+#include <signal.h>
 #include <sys/timerfd.h>
 #include <utils/Looper.h>
 #include <utils/StrongPointer.h>
@@ -144,6 +145,7 @@ private:
 };
 
 int main(int argc, char** argv) {
+    signal(SIGPIPE, SIG_IGN);
     android::base::InitLogging(argv, android::base::KernelLogger);
 
     if (argc > 2) {
