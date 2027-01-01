@@ -21,12 +21,16 @@ nsecs_t appDurationToOffset(std::chrono::nanoseconds appDuration,
 } // namespace
 
 QtiWorkDurationsExtension::QtiWorkDurationsExtension(scheduler::VsyncConfiguration* vsyncConfig) {
+    qtiRebind(vsyncConfig);
+}
+
+void QtiWorkDurationsExtension::qtiRebind(
+        scheduler::VsyncConfiguration* vsyncConfig) {
     if (!vsyncConfig) {
         ALOGW("Invalid pointer to VsyncConfiguration passed");
+        mQtiVsyncConfiguration = nullptr;
     } else {
         mQtiVsyncConfiguration = static_cast<scheduler::impl::WorkDuration*>(vsyncConfig);
-        ALOGV_IF(mQtiVsyncConfiguration, "Successfully created Work Durations Extension %p",
-                 mQtiVsyncConfiguration);
     }
 }
 

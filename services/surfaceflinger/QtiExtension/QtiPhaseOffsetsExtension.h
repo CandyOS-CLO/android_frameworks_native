@@ -30,6 +30,9 @@ public:
 
     void qtiUpdateSfOffsets(unordered_map<float, int64_t>* advancedSfOffsets);
     void qtiUpdateWorkDurations(unordered_map<float, pair<int64_t, int64_t>>* workDurationConfigs);
+    // See QtiWorkDurationsExtension::qtiRebind - the cached pointer dangles once Scheduler
+    // replaces the VsyncConfiguration it owns.
+    void qtiRebind(scheduler::VsyncConfiguration* vsyncConfig);
 
 private:
     scheduler::impl::VsyncConfiguration* mQtiVsyncConfiguration = nullptr;

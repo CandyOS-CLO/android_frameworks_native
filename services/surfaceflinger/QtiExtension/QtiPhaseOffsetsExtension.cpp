@@ -25,14 +25,17 @@ std::chrono::nanoseconds appOffsetToDuration(nsecs_t appOffset, nsecs_t sfOffset
 } // namespace
 
 QtiPhaseOffsetsExtension::QtiPhaseOffsetsExtension(scheduler::VsyncConfiguration* vsyncConfig) {
+    qtiRebind(vsyncConfig);
+}
+
+void QtiPhaseOffsetsExtension::qtiRebind(scheduler::VsyncConfiguration* vsyncConfig) {
     if (!vsyncConfig) {
         ALOGW("Invalid pointer to VsyncConfiguration passed");
+        mQtiVsyncConfiguration = nullptr;
         return;
     }
 
-    mQtiVsyncConfiguration = static_cast<scheduler::impl::PhaseOffsets*>(vsyncConfig);
-    ALOGV_IF(mQtiVsyncConfiguration, "Successfully create QtiPhaseOffsetsExtn %p",
-             mQtiVsyncConfiguration);
+    mQtiVsyncConfiguration = static_cast<scheduler::impl::VsyncConfiguration*>(vsyncConfig);
 }
 
 bool qtiFpsEqualsWithMargin(float fpsA, float fpsB) {

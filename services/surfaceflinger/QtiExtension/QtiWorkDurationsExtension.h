@@ -29,6 +29,10 @@ public:
 
     void qtiUpdateSfOffsets(unordered_map<float, int64_t>* advancedSfOffsets);
     void qtiUpdateWorkDurations(unordered_map<float, pair<int64_t, int64_t>>* workDurationConfigs);
+    // Scheduler owns its VsyncConfiguration through a unique_ptr and replaces it in
+    // reloadPhaseConfiguration(), destroying the old object's mLock. Rebind before use so
+    // qtiUpdateWorkDurations() never locks a mutex from the stale configuration.
+    void qtiRebind(scheduler::VsyncConfiguration* vsyncConfig);
 
 private:
     scheduler::impl::WorkDuration* mQtiVsyncConfiguration = nullptr;

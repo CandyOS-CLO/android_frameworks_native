@@ -7845,7 +7845,6 @@ InputDispatcher::DispatcherTouchState::transferWallpaperTouch(
             toConnection->inputState.mergePointerStateTo(wallpaperConnection->inputState);
             pointerDowns.emplace_back(downTimeInTarget, wallpaperConnection, wallpaperFlags);
         }
-        pointerDowns.emplace_back(downTimeInTarget, wallpaperConnection, wallpaperFlags);
     }
     return {std::move(cancellations), pointerDowns};
 }
