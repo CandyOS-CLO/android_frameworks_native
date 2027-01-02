@@ -10,7 +10,6 @@ package {
 
 cc_defaults {
     name: "libsurfaceflinger_proto_deps",
-    export_include_dirs: ["include"],
     static_libs: [
         "libperfetto_client_experimental",
     ],
@@ -37,6 +36,7 @@ cc_defaults {
     ],
 
     export_header_lib_headers: [
+        "libsurfaceflinger_proto_headers",
         "frameworks-native-tracing-winscope-pbzero-cc-protos",
     ],
 }
